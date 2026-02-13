@@ -1,0 +1,39 @@
+version: 0.2
+
+env:
+  variables:
+    IMAGE_URI: "891377010440.dkr.ecr.us-east-1.amazonaws.com/eks-devops"
+  exported-variables:
+    - IMAGE_URI
+    - IMAGE_TAG
+
+phases:
+  install:
+    commands:
+      - echo "Install phase..."
+
+  pre_build:
+    commands:
+      - echo "Generating image tag from commit ID"
+      - IMAGE_TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c1-7)
+      - echo "Logging in to Amazon ECR"
+      - aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 891377010440.dkr.ecr.us-east-1.amazonaws.com
+
+  build:
+    commands:
+      - echo "Building Docker image"
+      - docker build -t $IMAGE_URI:$IMAGE_TAG .
+
+  post_build:
+    commands:
+      - echo "Pushing Docker image"
+      - docker push $IMAGE_URI:$IMAGE_TAG
+      - echo "Exporting variables"
+      - echo "IMAGE_URI=$IMAGE_URI" >> exported-vars.env
+      - echo "IMAGE_TAG=$IMAGE_TAG" >> exported-vars.env
+
+artifacts:
+  files:
+    - exported-vars.env
+    - buildspec-deploy.yml
+    - kube-manifests/**/*
